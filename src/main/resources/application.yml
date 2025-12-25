@@ -1,0 +1,150 @@
+spring:
+  application:
+    name: rate-limiter-service
+  
+  datasource:
+    url: jdbc:h2:mem:ratelimiter
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: password
+  
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  
+  redis:
+    host: localhost
+    port: 6379
+    timeout: 2000ms
+    jedis:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: -1ms
+  
+  cache:
+    type: redis
+    redis:
+      time-to-live: 300000 # 5 minutes
+
+server:
+  port: 8080
+
+# Rate Limiter Configuration
+rate-limiter:
+  enabled: true
+  default-algorithm: TOKEN_BUCKET
+  
+  # Global Rate Limits
+  global:
+    requests-per-second: 1000
+    requests-per-minute: 10000
+    requests-per-hour: 100000
+    burst-capacity: 2000
+  
+  # Per-User Rate Limits
+  user:
+    requests-per-second: 10
+    requests-per-minute: 100
+    requests-per-hour: 1000
+    burst-capacity: 20
+  
+  # Per-IP Rate Limits
+  ip:
+    requests-per-second: 5
+    requests-per-minute: 50
+    requests-per-hour: 500
+    burst-capacity: 10
+  
+  # API-specific Rate Limits
+  api:
+    auth:
+      requests-per-minute: 5
+      requests-per-hour: 20
+    search:
+      requests-per-second: 2
+      requests-per-minute: 30
+    upload:
+      requests-per-minute: 10
+      requests-per-hour: 100
+  
+  # Algorithm-specific Configuration
+  algorithms:
+    token-bucket:
+      refill-rate: 10 # tokens per second
+      capacity: 100
+    leaky-bucket:
+      leak-rate: 5 # requests per second
+      capacity: 50
+    fixed-window:
+      window-size: 60 # seconds
+      max-requests: 100
+    sliding-window-log:
+      window-size: 60 # seconds
+      max-requests: 100
+    sliding-window-counter:
+      window-size: 60 # seconds
+      sub-window-count: 6
+      max-requests: 100
+  
+  # Distributed Configuration
+  distributed:
+    enabled: true
+    sync-interval: 1000 # milliseconds
+    node-id: ${HOSTNAME:node-1}
+  
+  # Monitoring
+  monitoring:
+    enabled: true
+    metrics-enabled: true
+    log-violations: true
+    alert-threshold: 0.8 # Alert when 80% of limit is reached
+
+# Security Configuration
+security:
+  jwt:
+    secret: ${JWT_SECRET:mySecretKey}
+    expiration: 86400000 # 24 hours
+  cors:
+    allowed-origins:
+      - http://localhost:3000
+      - http://localhost:3001
+    allowed-methods:
+      - GET
+      - POST
+      - PUT
+      - DELETE
+      - OPTIONS
+    allowed-headers:
+      - "*"
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,ratelimiter
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    com.example.ratelimiter: DEBUG
+    org.springframework.cache: INFO
+    io.github.bucket4j: INFO
